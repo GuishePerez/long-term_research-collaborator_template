@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "f=\"${CLAUDE_PROJECT_DIR:-.}/ROADMAP.md\"; [ -f \"$f\" ] && { echo \"# Working state carried over from ROADMAP.md\"; cat \"$f\"; } || true",
+            "statusMessage": "Loading ROADMAP.md",
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      }
+    ]
+  }
+}
