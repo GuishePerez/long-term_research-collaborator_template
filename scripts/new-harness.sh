@@ -20,9 +20,10 @@
 #
 #   --launch then runs the harness's scripts/launch-specialists.sh, which starts one background
 #   specialist per repository (claude --bg --name <repo>-spec --add-dir <harness>
-#   --permission-mode acceptEdits). It only succeeds if the destination folder and every
-#   repository were trusted interactively beforehand (start `claude` there once); otherwise it
-#   says so, and the coordinator or the user runs scripts/launch-specialists.sh later.
+#   --permission-mode acceptEdits, or auto with SPECIALIST_MODE=auto). It only succeeds if the
+#   destination folder and every repository were trusted interactively beforehand (start `claude`
+#   there once) and the user has run scripts/allow-routine.py; otherwise it says so, and the user
+#   does those steps and runs scripts/launch-specialists.sh later.
 
 set -euo pipefail
 
@@ -158,7 +159,8 @@ Rules: you own ROADMAP.md and roadmap/; never write harness notes into a reposit
 every draft before it is acted on or posted; pushes and posts only on the user's go typed in the session
 that does it; stage by explicit path.
 Needs the user: the project goal, the first Next items, which specialist starts first.
-Launching specialists: scripts/launch-specialists.sh starts them in the background (ask the user first).
+Launching specialists: scripts/launch-specialists.sh starts them in the background (ask the user first;
+the user picks the mode and runs scripts/allow-routine.py before the first launch).
 EOF
 
 echo "Harness created: $DEST  (template $TEMPLATE_REV, ${#REPO_NAMES[@]} repositories)"
@@ -210,7 +212,8 @@ if [[ $LAUNCH -eq 1 ]]; then
   echo
   echo "================ launching specialists"
   "$DEST/scripts/launch-specialists.sh" || {
-    echo "Some specialists did not launch. Trust each folder named above (start \`claude\` there once),"
+    echo "Some specialists did not launch. Trust each folder named above (start \`claude\` there once)"
+    echo "and run: python3 $DEST/scripts/allow-routine.py (the user, not a session),"
     echo "then from $DEST run: scripts/launch-specialists.sh"
     exit 1
   }

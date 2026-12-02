@@ -100,24 +100,57 @@ kickoff message therefore tells it to read this file's § Sessions and the `chec
 
 ### Launching specialists in the background
 
-`scripts/launch-specialists.sh [<repo>...]` starts each specialist as a background session from its
-saved kickoff (`designs/kickoffs/<session>.md`):
-`cd <repo> && claude --bg --name <repo>-spec --add-dir <harness> --permission-mode acceptEdits "<kickoff>"`.
+`scripts/launch-specialists.sh [--mode acceptEdits|auto] [<repo>...]` starts each specialist as a
+background session from its saved kickoff (`designs/kickoffs/<session>.md`):
+`cd <repo> && claude --bg --name <repo>-spec --add-dir <harness> --permission-mode <mode> "<kickoff>"`.
+
+**Before the first launch — the user, once:**
+
+1. **Trust every folder interactively:** the harness and each repository (start `claude` there and
+   accept the prompt). A background session cannot answer the trust prompt and fails with "not
+   trusted". Trust does not carry down into a folder that is its own git repository, so a freshly
+   created harness always needs it.
+2. **Install the permission rules:** `! python3 scripts/allow-routine.py` (add `--ask-only` to skip
+   the allow list, `--extra "Bash(<test command>:*)"` for test and lint commands). It writes each
+   repository's git-ignored `.claude/settings.local.json`: `ask` on every push and every git command
+   that deletes or discards work; `allow` on routine git (fetch, switch, checkout, branch, worktree
+   add/list, status, log, diff, show, rev-parse, add, commit). Every git rule is written for both
+   `git` and `/usr/bin/git`, because sessions sometimes call git by its full path. **Only the user
+   runs it:** a session cannot widen its own permissions, and the harness has an `ask` rule on it.
+   The launcher refuses a repository without the push `ask` rule.
+3. **macOS asks once** to let the background service read the folder the work lives in (e.g.
+   `~/Documents`). Accept it; a refused prompt shows up as file-access errors in the session.
+
+Rules must exist **before** `claude --bg`: a background session blocks on its first unapproved
+command until the user attaches, and a prompt raised before a rule existed still needs one manual
+approval.
+
+**Permission mode — the user's choice per launch, never `bypassPermissions`:**
+
+| Mode | What runs without asking | Use when |
+| --- | --- | --- |
+| `acceptEdits` (default) | Edits, plus the allow list | The user wants to see every other command |
+| `auto` | What the auto-mode classifier allows; the `ask` rules still prompt | Long build work; only with the push/delete `ask` rules installed (auto's defaults otherwise allow pushes to the current repository) |
+
+Routine git and test commands then run without asking; the coordinator tells the user afterwards
+what branches and worktrees were created. Anything that deletes, discards or pushes still prompts.
+
+**Operating them:**
 
 - **The coordinator asks before every background launch.** `.claude/settings.json` has `ask` rules
-  on `claude --bg`, `launch-specialists.sh` and `new-harness.sh --launch`; keep them.
-- **Specialists run in `acceptEdits`, never `auto` or `bypassPermissions`.** Anything beyond edits
-  (shell commands, pushes) waits for the user, who answers it with `claude attach <name>`.
-- **Trust every folder interactively first, once:** the harness and each repository (start `claude`
-  there and accept the prompt). A background session cannot answer the trust prompt and fails with
-  "not trusted". Trust does not carry down into a folder that is its own git repository, so a
-  freshly created harness always needs it.
-- **macOS asks once** to let the background service read the folder the work lives in (e.g.
-  `~/Documents`). Accept it; a refused prompt shows up as file-access errors in the session.
+  on `claude --bg`, `launch-specialists.sh`, `new-harness.sh --launch` and `allow-routine.py`; keep
+  them.
 - **Check and answer:** `claude agents` lists sessions and shows *Needs input* when one waits on a
-  permission prompt; `claude attach <name>` opens it to answer; `claude rm <id>` removes it.
-  If `claude` in your shell is a wrapper function (some terminal apps install one), subcommands like
-  `attach` become a prompt to a new session — call the binary by path (`~/.local/bin/claude`).
+  permission prompt; `claude attach <name>` opens it to answer; `claude rm <id>` removes it. From a
+  session (no terminal) use `claude agents --json` (`"status": "waiting"`, `"waitingFor"`), and strip
+  the colour codes from `claude logs <id>` before reading it. If `claude` in your shell is a wrapper
+  function (some terminal apps install one), subcommands like `attach` become a prompt to a new
+  session — call the binary by path (`~/.local/bin/claude`).
+- **A specialist in its own worktree:** `claude --bg -w <name> -n <name>` from the repository root
+  (reported working; not exercised by this template's tests). Untracked `.claude/` files are not
+  copied into a new worktree, so a hook referenced as `$CLAUDE_PROJECT_DIR/.claude/<script>` fails
+  there: link the script into the worktree's `.claude/` or reference it by absolute path, and re-run
+  `allow-routine.py` if the worktree needs its own `settings.local.json`.
 
 ### Worktrees (optional)
 
