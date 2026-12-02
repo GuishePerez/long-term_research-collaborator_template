@@ -11,7 +11,7 @@
 #     acceptEdits  edits go through; other commands prompt unless allowed by scripts/allow-routine.py
 #     auto         the classifier decides; refused unless the push/delete ask rules are installed
 #   Either way the rules from scripts/allow-routine.py must be in place first: a repository
-#   without the push ask rule is not launched.
+#   with neither the push ask rule nor the opt-in feature-push deny rules is not launched.
 #
 # BEFORE THE FIRST LAUNCH (one-time, by the user, interactively)
 #   - Trust each folder: start `claude` once in the harness and in each repository and accept the
@@ -71,9 +71,10 @@ while IFS=$'\t' read -r repo path session; do
   if [[ ! -f "$kickoff_file" ]]; then
     echo "$session: no kickoff at $kickoff_file, skipped" >&2; FAILED=1; continue
   fi
-  if ! grep -qF '"Bash(git push:*)"' "$path/.claude/settings.local.json" 2>/dev/null \
-     || ! grep -qF '"Bash(/usr/bin/git push:*)"' "$path/.claude/settings.local.json" 2>/dev/null; then
-    echo "$session: NOT LAUNCHED — no push ask rule in $path/.claude/settings.local.json."
+  settings="$path/.claude/settings.local.json"
+  if ! { grep -qF '"Bash(git push:*)"' "$settings" && grep -qF '"Bash(/usr/bin/git push:*)"' "$settings"; } 2>/dev/null \
+     && ! { grep -qF '"Bash(git push *--force*)"' "$settings" && grep -qF '"Bash(/usr/bin/git push *--force*)"' "$settings"; } 2>/dev/null; then
+    echo "$session: NOT LAUNCHED — no push rules (ask, or opt-in deny) in $settings."
     echo "  The user runs (not a session): ! python3 $HARNESS/scripts/allow-routine.py"
     FAILED=1; continue
   fi
