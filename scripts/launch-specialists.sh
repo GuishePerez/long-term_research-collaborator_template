@@ -4,8 +4,14 @@
 # WHAT
 #   For each repository in CLAUDE.md § Supervised repositories (or only those named), runs
 #     cd <repo> && claude --bg --name <repo>-spec --add-dir <harness> \
-#       --permission-mode acceptEdits "$(cat designs/kickoffs/<repo>-spec.md)"
-#   Skips a session whose name is already running. Never launches in auto or bypassPermissions.
+#       --permission-mode <mode> "$(cat designs/kickoffs/<repo>-spec.md)"
+#   Skips a session whose name is already running. Never launches in bypassPermissions.
+#
+#   <mode> is the user's choice, --mode or $SPECIALIST_MODE (default acceptEdits):
+#     acceptEdits  edits go through; other commands prompt unless allowed by scripts/allow-routine.py
+#     auto         the classifier decides; refused unless the push/delete ask rules are installed
+#   Either way the rules from scripts/allow-routine.py must be in place first: a repository
+#   without the push ask rule is not launched.
 #
 # BEFORE THE FIRST LAUNCH (one-time, by the user, interactively)
 #   - Trust each folder: start `claude` once in the harness and in each repository and accept the
@@ -14,7 +20,7 @@
 #   - macOS may ask once to let the background service access the folder (e.g. ~/Documents).
 #
 # HOW
-#   scripts/launch-specialists.sh [<repo>...]
+#   scripts/launch-specialists.sh [--mode acceptEdits|auto] [<repo>...]
 #   The claude binary: $CLAUDE_BIN, else ~/.local/bin/claude, else `claude` on PATH. A shell
 #   wrapper named `claude` (some terminal apps install one) can turn subcommands such as `attach`
 #   or `agents` into a prompt for a new session; call the binary by path to avoid it.
@@ -22,6 +28,12 @@
 set -euo pipefail
 
 HARNESS="$(cd "$(dirname "$0")/.." && pwd -P)"
+MODE="${SPECIALIST_MODE:-acceptEdits}"
+if [[ "${1:-}" == "--mode" ]]; then MODE="${2:-}"; shift 2; fi
+case "$MODE" in
+  acceptEdits|auto) ;;
+  *) echo "--mode must be acceptEdits or auto (never bypassPermissions)" >&2; exit 2 ;;
+esac
 
 if [[ -z "${CLAUDE_BIN:-}" ]]; then
   if [[ -x "$HOME/.local/bin/claude" ]]; then CLAUDE_BIN="$HOME/.local/bin/claude"
@@ -59,8 +71,14 @@ while IFS=$'\t' read -r repo path session; do
   if [[ ! -f "$kickoff_file" ]]; then
     echo "$session: no kickoff at $kickoff_file, skipped" >&2; FAILED=1; continue
   fi
+  if ! grep -qF '"Bash(git push:*)"' "$path/.claude/settings.local.json" 2>/dev/null \
+     || ! grep -qF '"Bash(/usr/bin/git push:*)"' "$path/.claude/settings.local.json" 2>/dev/null; then
+    echo "$session: NOT LAUNCHED — no push ask rule in $path/.claude/settings.local.json."
+    echo "  The user runs (not a session): ! python3 $HARNESS/scripts/allow-routine.py"
+    FAILED=1; continue
+  fi
   if out="$(cd "$path" && "$CLAUDE_BIN" --bg --name "$session" --add-dir "$HARNESS" \
-              --permission-mode acceptEdits "$(cat "$kickoff_file")" </dev/null 2>&1)" \
+              --permission-mode "$MODE" "$(cat "$kickoff_file")" </dev/null 2>&1)" \
      && ! grep -qi 'not trusted' <<<"$out"; then
     echo "$session: $(grep -m1 backgrounded <<<"$out" || echo "$out")"
   else

@@ -31,6 +31,7 @@ scripts/maintain/
   build_roadmap_index.py   regenerates ROADMAP.md's archive index from roadmap/; `counts` checks the budget
 scripts/new-harness.sh     creates a harness for one or more repositories from this template
 scripts/launch-specialists.sh  starts the specialists as background sessions from designs/kickoffs/
+scripts/allow-routine.py   installs push/delete ask rules and the routine-git allow list (run by the user)
 .claude/
   agents/               subagents with narrow, single-purpose jobs (see below)
   skills/                skills that carry the actual "how to write this" instructions
@@ -88,10 +89,11 @@ empties the roadmap, writes one row per repository into `CLAUDE.md` (recording w
 instructions; the summary is left for a session to write after reading it), runs `git init` with a
 first commit, and prints the kickoff messages for the coordinator and each specialist (also saved
 in `designs/kickoffs/`). It never writes into a repository. `--launch` also starts the specialists
-in the background (`claude --bg`, `acceptEdits`) via `scripts/launch-specialists.sh`; that needs the
-harness and each repository trusted interactively first (`CLAUDE.md` § Launching specialists),
+in the background (`claude --bg`, `acceptEdits` or `auto`, never `bypassPermissions`) via
+`scripts/launch-specialists.sh`; that needs the harness and each repository trusted interactively
+first and the permission rules installed by the user (`! python3 scripts/allow-routine.py`) (`CLAUDE.md` § Launching specialists),
 so on a brand-new harness the usual order is: create, start the coordinator there, trust each
-repository once, then run the launcher. Optional parts: an operations inventory (`designs/_templates/`) and a
+repository once, run `allow-routine.py`, then the launcher. Optional parts: an operations inventory (`designs/_templates/`) and a
 worktree recipe per repository (`CLAUDE.md` § Worktrees).
 
 ## The agents
