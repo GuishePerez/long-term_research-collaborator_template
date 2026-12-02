@@ -11,10 +11,18 @@
 #   "pending". A session reads that file and writes the summary. It never writes into a repository.
 #
 # HOW
-#   scripts/new-harness.sh [--dest-root DIR] <name> <repo-path> [<repo-path>...]
+#   scripts/new-harness.sh [--dest-root DIR] [--launch] <name> <repo-path> [<repo-path>...]
 #
 #   Destination root: --dest-root, else $HARNESS_ROOT, else ~/research-harnesses.
 #   The destination may exist only if it is empty.
+#
+#   The kickoff messages are also saved in the harness as designs/kickoffs/<session>.md.
+#
+#   --launch then runs the harness's scripts/launch-specialists.sh, which starts one background
+#   specialist per repository (claude --bg --name <repo>-spec --add-dir <harness>
+#   --permission-mode acceptEdits). It only succeeds if the destination folder and every
+#   repository were trusted interactively beforehand (start `claude` there once); otherwise it
+#   says so, and the coordinator or the user runs scripts/launch-specialists.sh later.
 
 set -euo pipefail
 
@@ -25,10 +33,12 @@ usage() {
 
 TEMPLATE="$(cd "$(dirname "$0")/.." && pwd)"
 DEST_ROOT="${HARNESS_ROOT:-$HOME/research-harnesses}"
+LAUNCH=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dest-root) DEST_ROOT="$2"; shift 2 ;;
+    --launch) LAUNCH=1; shift ;;
     -h|--help) usage 0 ;;
     --) shift; break ;;
     -*) echo "unknown option: $1" >&2; usage 2 ;;
@@ -122,11 +132,6 @@ PY
 
 python3 "$DEST/scripts/maintain/build_roadmap_index.py" apply >/dev/null
 
-# --- git ----------------------------------------------------------------------------------------
-git -C "$DEST" init -q
-git -C "$DEST" add -A
-git -C "$DEST" commit -q -m "Harness $NAME from template $TEMPLATE_REV"
-
 # --- kickoff messages ---------------------------------------------------------------------------
 COORD="$NAME-coord"
 SPECS=""
@@ -134,12 +139,8 @@ for i in "${!REPO_NAMES[@]}"; do
   SPECS+="${SPECS:+, }${REPO_NAMES[$i]}-spec"
 done
 
-cat <<EOF
-Harness created: $DEST  (template $TEMPLATE_REV, ${#REPO_NAMES[@]} repositories)
-
-================ coordinator — start it with:
-cd "$DEST" && claude --name $COORD
----------------- paste as its first prompt:
+mkdir -p "$DEST/designs/kickoffs"
+cat > "$DEST/designs/kickoffs/$COORD.md" <<EOF
 You are $COORD, the coordinator of the $NAME harness at $DEST. Read CLAUDE.md and ROADMAP.md first.
 Specialists (one per repository, report to you with SendMessage): $SPECS.
 
@@ -154,15 +155,19 @@ Rules: you own ROADMAP.md and roadmap/; never write harness notes into a reposit
 every draft before it is acted on or posted; pushes and posts only on the user's go typed in the session
 that does it; stage by explicit path.
 Needs the user: the project goal, the first Next items, which specialist starts first.
+Launching specialists: scripts/launch-specialists.sh starts them in the background (ask the user first).
 EOF
+
+echo "Harness created: $DEST  (template $TEMPLATE_REV, ${#REPO_NAMES[@]} repositories)"
+echo
+echo "================ coordinator — start it with:"
+echo "cd \"$DEST\" && claude --name $COORD"
+echo "---------------- paste as its first prompt:"
+cat "$DEST/designs/kickoffs/$COORD.md"
 
 for i in "${!REPO_NAMES[@]}"; do
   repo="${REPO_NAMES[$i]}"; path="${REPO_PATHS[$i]}"; file="${REPO_FILES[$i]}"
-  cat <<EOF
-
-================ specialist $repo-spec — start it with:
-cd "$path" && claude --name $repo-spec --add-dir "$DEST" --permission-mode acceptEdits
----------------- paste as its first prompt:
+  kickoff="$(cat <<EOF
 You are $repo-spec, the specialist for $repo in the $NAME harness. Coordinator: $COORD (SendMessage).
 You work in $path and follow its instructions ($file) for all work there.
 The harness is $DEST. Read first: its CLAUDE.md § "This folder is a harness above the code" and
@@ -175,10 +180,35 @@ repository.
 
 Task: reconnaissance only, until the coordinator assigns work. Report to $COORD, first line
 self-contained: current branch, HEAD commit, count of uncommitted files, worktrees, and one paragraph on
-what this repository's instructions govern and require.
+what this repository's instructions govern and require. If $COORD is not listed by ListAgents yet, write
+the report to $DEST/designs/$repo-spec/recon.md instead and wait.
 
 Rules: plans and drafts go to the coordinator before you act on or post them; pushes, merges and posts
 only on the user's go typed in this session; stage by explicit path; if a permission is refused, ask the
 user, do not route around it.
 EOF
+)"
+  printf '%s\n' "$kickoff" > "$DEST/designs/kickoffs/$repo-spec.md"
+  echo
+  echo "================ specialist $repo-spec — start it with:"
+  echo "cd \"$path\" && claude --name $repo-spec --add-dir \"$DEST\" --permission-mode acceptEdits"
+  echo "  (or in the background: scripts/launch-specialists.sh $repo, from the harness)"
+  echo "---------------- paste as its first prompt:"
+  echo "$kickoff"
 done
+
+# --- git ----------------------------------------------------------------------------------------
+git -C "$DEST" init -q
+git -C "$DEST" add -A
+git -C "$DEST" commit -q -m "Harness $NAME from template $TEMPLATE_REV"
+
+
+if [[ $LAUNCH -eq 1 ]]; then
+  echo
+  echo "================ launching specialists"
+  "$DEST/scripts/launch-specialists.sh" || {
+    echo "Some specialists did not launch. Trust each folder named above (start \`claude\` there once),"
+    echo "then from $DEST run: scripts/launch-specialists.sh"
+    exit 1
+  }
+fi

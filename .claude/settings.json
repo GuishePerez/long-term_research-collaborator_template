@@ -12,5 +12,13 @@
         "matcher": "*"
       }
     ]
+  },
+  "permissions": {
+    "ask": [
+      "Bash(claude --bg *)",
+      "Bash(*/claude --bg *)",
+      "Bash(*launch-specialists.sh*)",
+      "Bash(*new-harness.sh*--launch*)"
+    ]
   }
 }

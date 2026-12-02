@@ -30,6 +30,7 @@ designs/
 scripts/maintain/
   build_roadmap_index.py   regenerates ROADMAP.md's archive index from roadmap/; `counts` checks the budget
 scripts/new-harness.sh     creates a harness for one or more repositories from this template
+scripts/launch-specialists.sh  starts the specialists as background sessions from designs/kickoffs/
 .claude/
   agents/               subagents with narrow, single-purpose jobs (see below)
   skills/                skills that carry the actual "how to write this" instructions
@@ -79,14 +80,18 @@ the budget.
 ### Creating a harness
 
 ```bash
-scripts/new-harness.sh [--dest-root DIR] <name> <repo-path> [<repo-path>...]
+scripts/new-harness.sh [--dest-root DIR] [--launch] <name> <repo-path> [<repo-path>...]
 ```
 
 Copies this template's tracked files to `$HARNESS_ROOT/<name>` (default `~/research-harnesses`),
 empties the roadmap, writes one row per repository into `CLAUDE.md` (recording which file holds its
 instructions; the summary is left for a session to write after reading it), runs `git init` with a
-first commit, and prints the kickoff messages for the coordinator and each specialist. It never
-writes into a repository. Optional parts: an operations inventory (`designs/_templates/`) and a
+first commit, and prints the kickoff messages for the coordinator and each specialist (also saved
+in `designs/kickoffs/`). It never writes into a repository. `--launch` also starts the specialists
+in the background (`claude --bg`, `acceptEdits`) via `scripts/launch-specialists.sh`; that needs the
+harness and each repository trusted interactively first (`CLAUDE.md` § Launching specialists),
+so on a brand-new harness the usual order is: create, start the coordinator there, trust each
+repository once, then run the launcher. Optional parts: an operations inventory (`designs/_templates/`) and a
 worktree recipe per repository (`CLAUDE.md` § Worktrees).
 
 ## The agents

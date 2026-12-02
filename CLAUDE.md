@@ -98,6 +98,27 @@ kickoff message therefore tells it to read this file's § Sessions and the `chec
   (template `designs/_templates/handover.md`) and reports its path to the coordinator. The next
   specialist's kickoff points at it.
 
+### Launching specialists in the background
+
+`scripts/launch-specialists.sh [<repo>...]` starts each specialist as a background session from its
+saved kickoff (`designs/kickoffs/<session>.md`):
+`cd <repo> && claude --bg --name <repo>-spec --add-dir <harness> --permission-mode acceptEdits "<kickoff>"`.
+
+- **The coordinator asks before every background launch.** `.claude/settings.json` has `ask` rules
+  on `claude --bg`, `launch-specialists.sh` and `new-harness.sh --launch`; keep them.
+- **Specialists run in `acceptEdits`, never `auto` or `bypassPermissions`.** Anything beyond edits
+  (shell commands, pushes) waits for the user, who answers it with `claude attach <name>`.
+- **Trust every folder interactively first, once:** the harness and each repository (start `claude`
+  there and accept the prompt). A background session cannot answer the trust prompt and fails with
+  "not trusted". Trust does not carry down into a folder that is its own git repository, so a
+  freshly created harness always needs it.
+- **macOS asks once** to let the background service read the folder the work lives in (e.g.
+  `~/Documents`). Accept it; a refused prompt shows up as file-access errors in the session.
+- **Check and answer:** `claude agents` lists sessions and shows *Needs input* when one waits on a
+  permission prompt; `claude attach <name>` opens it to answer; `claude rm <id>` removes it.
+  If `claude` in your shell is a wrapper function (some terminal apps install one), subcommands like
+  `attach` become a prompt to a new session — call the binary by path (`~/.local/bin/claude`).
+
 ### Worktrees (optional)
 
 When a specialist needs isolation from the main checkout of its repository (another session works
