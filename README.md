@@ -31,7 +31,8 @@ scripts/maintain/
   build_roadmap_index.py   regenerates ROADMAP.md's archive index from roadmap/; `counts` checks the budget
 scripts/new-harness.sh     creates a harness for one or more repositories from this template
 scripts/launch-specialists.sh  starts the specialists as background sessions from designs/kickoffs/
-scripts/allow-routine.py   installs push/delete ask rules and the routine-git allow list (run by the user)
+scripts/allow-routine.py   installs push/delete ask rules and the routine-git allow list (run by the user);
+                           --allow-feature-pushes opts a repository into prompt-free feature-branch pushes
 .claude/
   agents/               subagents with narrow, single-purpose jobs (see below)
   skills/                skills that carry the actual "how to write this" instructions

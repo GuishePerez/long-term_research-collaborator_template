@@ -117,7 +117,17 @@ background session from its saved kickoff (`designs/kickoffs/<session>.md`):
    add/list, status, log, diff, show, rev-parse, add, commit). Every git rule is written for both
    `git` and `/usr/bin/git`, because sessions sometimes call git by its full path. **Only the user
    runs it:** a session cannot widen its own permissions, and the harness has an `ask` rule on it.
-   The launcher refuses a repository without the push `ask` rule.
+   The launcher refuses a repository without push rules.
+
+   **Opt-in, per repository: `--allow-feature-pushes [--only <repo>]`.** By default every push shows
+   a Yes/No prompt — a second check behind the user's typed go, which catches a session that skips
+   asking. With the flag, pushes of `feat/*`, `fix/*` and `docs/*` branches (`--push-prefix` to
+   change) run without that prompt, while pushes to protected branches (`--protected`, default
+   `master` and `main`) and force pushes are denied outright. The push `ask` rule has to go for
+   this to work (precedence deny > ask > allow), so the typed go then rests on the instructions
+   alone. Re-running without the flag restores the prompt. Deny patterns are anchored at the start
+   of the command and match the exact branch name: a loose `git push * master *` also matches a push
+   whose description text contains the word, and `main*` would also block `maintenance-…`.
 3. **macOS asks once** to let the background service read the folder the work lives in (e.g.
    `~/Documents`). Accept it; a refused prompt shows up as file-access errors in the session.
 
@@ -151,6 +161,37 @@ what branches and worktrees were created. Anything that deletes, discards or pus
   copied into a new worktree, so a hook referenced as `$CLAUDE_PROJECT_DIR/.claude/<script>` fails
   there: link the script into the worktree's `.claude/` or reference it by absolute path, and re-run
   `allow-routine.py` if the worktree needs its own `settings.local.json`.
+
+**Cleaning up a specialist:** `claude stop <id>` ends the session and keeps its worktree;
+`claude rm <id>` removes it but refuses while the worktree has untracked files — including links the
+coordinator added (a hook script), so remove those first. `--worktree <name>` also creates a
+`worktree-<name>` branch: delete it after the merge. A `git fetch` run at the same moment from the
+main checkout and a worktree can fail with "cannot lock ref" (they share one refs store): retry.
+
+### A ticket queue for one specialist
+
+One build specialist can work several tickets in turn:
+
+1. Each ticket gets its own branch from the current `origin/<default branch>` — never stacked on the
+   previous ticket's branch unless the coordinator says so.
+2. The specialist sends a plan; the coordinator approves it before any code is written.
+3. If an earlier ticket merges first, the next one is rebased onto the new default branch before its
+   push, and its tests are re-run.
+4. On merge, the coordinator drafts the reply to the ticket's reporter and the ticket's move to done;
+   both are posted only on the user's go.
+
+### Pull/merge request descriptions
+
+Git push options cannot carry newlines, so a description passed at push time
+(`-o merge_request.description=…` on GitLab) arrives as one line. Push first (on GitLab with
+`-o merge_request.create`), then set the markdown description through the API or CLI
+(`gh pr create --body-file` / `gh pr edit --body-file`; GitLab: `PUT /projects/:id/merge_requests/:iid`).
+Sections: *What changes for the user*, *How it works*, *Checks*, *Notes*, then the ticket line.
+
+Tokens: the API needs write scope (`api` on GitLab). A personal token can reach several
+repositories, a project token only its own. Check the expiry date at setup and note it in
+`Blocked on` before it lapses. Keep one token per purpose, stored where the user put it; never use
+one repository's token against another (auto mode refuses it anyway).
 
 ### Worktrees (optional)
 
