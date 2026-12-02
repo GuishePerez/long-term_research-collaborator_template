@@ -16,15 +16,21 @@ everything: what's done, what's next, why past decisions were made, and where th
 
 ```
 CLAUDE.md              instructions read at the start of every session in this project
-ROADMAP.md             Now / Next / an index into the archive — read this first, every time
+ROADMAP.md             Now / Next (≤ 5) / Blocked on / an index into the archive — read this first
 roadmap/
+  backlog.md           Deferred / Done / Decided against — where items leaving Next go
   decisions/<date>.md  choices made, and why — not to be re-litigated
   findings/<date>.md   verified facts, numbers, bugs — with their source
   dead-ends/<date>.md  what was tried and didn't work, so it isn't retried
 results/
   NN-<topic>.md        one finished, self-contained write-up per experiment
+designs/
+  <session>/           a specialist session's plans, drafts and handover notes
+  _templates/          handover note and (optional) operations inventory
 scripts/maintain/
-  build_roadmap_index.py   regenerates ROADMAP.md's archive index from roadmap/
+  build_roadmap_index.py   regenerates ROADMAP.md's archive index from roadmap/; `counts` checks the budget
+scripts/new-harness.sh     creates a harness for one or more repositories from this template
+scripts/launch-specialists.sh  starts the specialists as background sessions from designs/kickoffs/
 .claude/
   agents/               subagents with narrow, single-purpose jobs (see below)
   skills/                skills that carry the actual "how to write this" instructions
@@ -44,6 +50,50 @@ just `Now`, `Next`, and a one-line-per-entry index) while still preserving every
 detail, dated, in the archive. A results document never becomes a diary of how the work went;
 the archive carries that instead.
 
+## A harness above the code: coordinator and specialists
+
+The folder is meant to sit **outside** the code it supervises — one or more repositories, each with
+its own `CLAUDE.md` or `AGENTS.md`. `CLAUDE.md` here lists them (path, what their own instructions
+govern, which session works there). A session follows a repository's instructions only for work in
+that repository, and never writes harness notes (roadmaps, handovers) into it.
+
+With several repositories, work runs as separate Claude Code sessions:
+
+- one **coordinator**, started in this folder, owns `ROADMAP.md` and `roadmap/`, sequences the work
+  and reviews every plan and every draft before it is acted on or posted;
+- one **specialist per repository**, started in that repository (so its own instructions load) with
+  this folder added via `--add-dir`, owns `designs/<session>/` and its branches there, and writes a
+  handover note at the end of each work block.
+
+They talk with `SendMessage`: a self-contained first line; reports carry the commit, the paths and
+the counts. Pushes, merges and anything posted happen only on the user's go, typed in the session
+that does it. New sessions start from a kickoff message (format in the `checkpoint` skill).
+`CLAUDE.md` § Sessions has the full protocol.
+
+### Roadmap discipline
+
+`Next` holds at most 5 committed items. Every item leaves by a named route — done, `Blocked on`
+(a person owes something), backlog `Deferred`, or backlog `Decided against` — never by deletion.
+New ideas while `Next` is full go to `roadmap/backlog.md`. `build_roadmap_index.py counts` checks
+the budget.
+
+### Creating a harness
+
+```bash
+scripts/new-harness.sh [--dest-root DIR] [--launch] <name> <repo-path> [<repo-path>...]
+```
+
+Copies this template's tracked files to `$HARNESS_ROOT/<name>` (default `~/research-harnesses`),
+empties the roadmap, writes one row per repository into `CLAUDE.md` (recording which file holds its
+instructions; the summary is left for a session to write after reading it), runs `git init` with a
+first commit, and prints the kickoff messages for the coordinator and each specialist (also saved
+in `designs/kickoffs/`). It never writes into a repository. `--launch` also starts the specialists
+in the background (`claude --bg`, `acceptEdits`) via `scripts/launch-specialists.sh`; that needs the
+harness and each repository trusted interactively first (`CLAUDE.md` § Launching specialists),
+so on a brand-new harness the usual order is: create, start the coordinator there, trust each
+repository once, then run the launcher. Optional parts: an operations inventory (`designs/_templates/`) and a
+worktree recipe per repository (`CLAUDE.md` § Worktrees).
+
 ## The agents
 
 Small, single-purpose subagents that a session delegates to rather than doing the work inline
@@ -60,7 +110,8 @@ produced whatever it's checking.
 ## The skills
 
 - **`checkpoint`** — flushes the session's state into `ROADMAP.md` and the archive at the end
-  of a work block, so nothing is lost when the context window ends.
+  of a work block (a specialist writes its handover note instead), holds `Next` to 5 items, and
+  prints a kickoff message when a session hands over.
 - **`results-doc`** — the rules and template for writing a results document: plain language,
   one term per concept, no diary, every number traceable, and — the rule that matters most —
   report the design as it stands, not the mistakes that shaped it.

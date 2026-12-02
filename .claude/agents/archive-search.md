@@ -14,7 +14,9 @@ investigate, run experiments, or reason about what the answer ought to be.
 
 | Path | Holds |
 | --- | --- |
-| `ROADMAP.md` | `Now`, `Next`, and an index of every archived entry by title |
+| `ROADMAP.md` | `Now`, `Next`, `Blocked on`, and an index of every archived entry by title |
+| `roadmap/backlog.md` | Side findings not being chased (`Deferred`), what left `Next` done, and what was `Decided against` with its reason |
+| `designs/<session>/` | A specialist session's plans and handover notes |
 | `roadmap/decisions/<date>.md` | Choices taken, with their reasons — not to be re-litigated |
 | `roadmap/findings/<date>.md` | Verified facts, numbers, data behaviour, bugs, with their sources |
 | `roadmap/dead-ends/<date>.md` | What was tried and failed, and whether it is worth revisiting |

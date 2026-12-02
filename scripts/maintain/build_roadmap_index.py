@@ -18,6 +18,7 @@ HOW
 
     uv run python scripts/maintain/build_roadmap_index.py check    # is the index stale? (exit 1 if so)
     uv run python scripts/maintain/build_roadmap_index.py apply    # rewrite the index in place
+    uv run python scripts/maintain/build_roadmap_index.py counts   # working-state length and the Next cap
 
 Each archive file's entries are `### YYYY-MM-DD[ (qualifier)][ — title]` headings; the title
 (with the date and any qualifier stripped) is what lands in the index, in file order.
@@ -106,12 +107,38 @@ def render() -> tuple[str, int]:
     return "\n".join(preserved + [""] + index).rstrip("\n") + "\n", total
 
 
+def _counts(total: int) -> str:
+    """The budget figures the `checkpoint` skill checks: working-state length and the Next cap."""
+    lines = ROADMAP.read_text().split("\n")
+
+    def section(name: str) -> list[str]:
+        start = next((i for i, l in enumerate(lines) if l.strip() == f"## {name}"), None)
+        if start is None:
+            return []
+        end = next(
+            (i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")),
+            len(lines),
+        )
+        return lines[start + 1 : end]
+
+    working = len(lines[: lines.index(INDEX_HEADING)]) if INDEX_HEADING in lines else len(lines)
+    next_items = sum(1 for l in section("Next") if re.match(r"^\*\*[0-9]+\. ", l))
+    return (
+        f"archived entries: {total}\n"
+        f"working state (lines above the index): {working}  (keep under ~150)\n"
+        f"Next items: {next_items}  (cap 5)"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("check", "apply"))
+    parser.add_argument("mode", choices=("check", "apply", "counts"))
     mode = parser.parse_args().mode
 
     rendered, total = render()
+    if mode == "counts":
+        print(_counts(total))
+        return
     if rendered == ROADMAP.read_text():
         print(f"index is up to date ({total} entries)")
         return
