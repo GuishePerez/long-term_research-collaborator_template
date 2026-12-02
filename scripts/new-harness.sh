@@ -64,6 +64,9 @@ for raw in "$@"; do
     file="CLAUDE.md → $(basename "$(readlink "$path/CLAUDE.md")") (symlink)"
   elif [[ -f "$path/CLAUDE.md" ]] && grep -qE '^@\.?/?AGENTS\.md[[:space:]]*$' "$path/CLAUDE.md"; then
     file="CLAUDE.md → AGENTS.md (import)"
+  elif [[ -f "$path/CLAUDE.md" && -f "$path/AGENTS.md" ]] \
+       && [[ $(wc -l <"$path/CLAUDE.md") -le 15 ]] && grep -q 'AGENTS\.md' "$path/CLAUDE.md"; then
+    file="CLAUDE.md → AGENTS.md (pointer)"
   elif [[ -f "$path/CLAUDE.md" ]]; then
     file="CLAUDE.md"
   elif [[ -f "$path/AGENTS.md" ]]; then
