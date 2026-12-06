@@ -156,6 +156,8 @@ what branches and worktrees were created. Anything that deletes, discards or pus
   the colour codes from `claude logs <id>` before reading it. If `claude` in your shell is a wrapper
   function (some terminal apps install one), subcommands like `attach` become a prompt to a new
   session — call the binary by path (`~/.local/bin/claude`).
+- **Scheduled checks:** run `CronList` before `CronCreate` — duplicates are easy to make — and remember
+  a job created in a session dies with that session.
 - **A specialist in its own worktree:** `claude --bg -w <name> -n <name>` from the repository root
   (reported working; not exercised by this template's tests). Untracked `.claude/` files are not
   copied into a new worktree, so a hook referenced as `$CLAUDE_PROJECT_DIR/.claude/<script>` fails
@@ -167,6 +169,8 @@ what branches and worktrees were created. Anything that deletes, discards or pus
 coordinator added (a hook script), so remove those first. `--worktree <name>` also creates a
 `worktree-<name>` branch: delete it after the merge. A `git fetch` run at the same moment from the
 main checkout and a worktree can fail with "cannot lock ref" (they share one refs store): retry.
+**Rotate specialists:** once a specialist is past about half its context and its pull request has
+merged, it writes its handover and is shut down; the next ticket goes to a fresh session.
 
 ### A ticket queue for one specialist
 
@@ -174,11 +178,39 @@ One build specialist can work several tickets in turn:
 
 1. Each ticket gets its own branch from the current `origin/<default branch>` — never stacked on the
    previous ticket's branch unless the coordinator says so.
-2. The specialist sends a plan; the coordinator approves it before any code is written.
-3. If an earlier ticket merges first, the next one is rebased onto the new default branch before its
-   push, and its tests are re-run.
+2. The specialist sends a plan, listing the decisions it needs with its recommendation for each; the
+   coordinator answers every one (decision → ruling → reason) and approves the plan before any code
+   is written. Kickoff template: `designs/_templates/kickoff-build.md`; rules every build specialist
+   follows: `designs/_templates/build-rules.md`.
+3. If an earlier ticket merges first, the next branch **merges `origin/<default>` in — never a
+   rebase**, which would need the force push the push rules deny — and re-runs its tests. Tell the
+   user: some hosts turn auto-merge off when a branch is pushed again.
 4. On merge, the coordinator drafts the reply to the ticket's reporter and the ticket's move to done;
    both are posted only on the user's go.
+
+### Reviewing a build report
+
+On every build report, before the user sees the pull request, the coordinator runs two fresh
+subagents in parallel on `git diff origin/<default>...<branch>` — **Standards** (against a standards
+file) and **Spec** (against the ticket and the spec: missing, not asked for, wrong) — then asks its
+deletion questions, sends one combined fix list, and clears the push; the push itself still waits for
+the user's go. A ruling the coordinator gave in plan review is in scope like any other code. Prompts,
+questions and smell list: `designs/_templates/coding-standards.md`. Tests and behaviour checks passing
+is not a substitute: reviewers catch wrong logic that tests encode (e.g. a comparison that counts a
+disagreement as agreement).
+
+### Several open pull requests
+
+Before advising a merge order, simulate each pair with `git merge-tree --write-tree <a> <b>`. Then
+give **one** order and keep it: changing it mid-flow costs a round trip, and the user may already have
+merged by the first one. A shared generated file that keeps conflicting gets a written recipe in the
+build rules.
+
+### An external reporter channel (optional)
+
+If people outside the sessions report problems through a channel (a ticket queue, an inbox), the
+coordinator checks it at session start and at every checkpoint, and closes each report with a reply
+that gives the reporter the steps in their own tool — posted on the user's go.
 
 ### Pull/merge request descriptions
 
@@ -261,6 +293,7 @@ coordinator and specialists above are separate sessions.)
 | Checking a headline number before it enters a results doc | `claim-refuter` | Ranked validity threats, or "no threat found" |
 | Literature sweeps for `ground-claims` | an ad-hoc subagent | **Candidates only**: URL + the verbatim passage. Never a verdict |
 | Reading a draft results document as a first-time reader would | `results-reader` | Ranked defects with line numbers, or "no defect found" |
+| Reviewing a specialist's diff (§ Reviewing a build report) | two fresh ad-hoc subagents, Standards and Spec, in parallel | Findings with file and hunk, hard or judgement call. Never the merge decision |
 
 **Never delegate inference.** No subagent decides a number, a category, a threshold or a
 grouping — that is the measured procedure, and it is the experiment. No subagent writes a
