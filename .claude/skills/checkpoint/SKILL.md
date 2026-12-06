@@ -37,6 +37,7 @@ lands in the index, so make it say what was found, not what was worked on.
 2. **Collect the specialists' state.** Read the latest report each specialist sent, and its newest
    `designs/<session>/handover_*.md` if one was written since the last checkpoint. Record what they
    found in the archive (steps 7–9) — a specialist's finding that only lives in a message is lost.
+   If the project has an external reporter channel (`CLAUDE.md`), check it here too.
 
 3. **Rewrite `Now`** — current task, which sessions are running and on what, current blocker, in a
    few lines. Replace the old text.
