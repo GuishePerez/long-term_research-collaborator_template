@@ -196,7 +196,8 @@ file) and **Spec** (against the ticket and the spec: missing, not asked for, wro
 deletion questions, sends one combined fix list, and clears the push; the push itself still waits for
 the user's go. A ruling the coordinator gave in plan review is in scope like any other code. Prompts,
 questions and smell list: `designs/_templates/coding-standards.md`. Tests and behaviour checks passing
-is not a substitute: reviewers catch wrong logic that tests encode.
+is not a substitute: reviewers catch wrong logic that tests encode (e.g. a comparison that counts a
+disagreement as agreement).
 
 ### Several open pull requests
 
